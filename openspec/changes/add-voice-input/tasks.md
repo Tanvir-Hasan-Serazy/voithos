@@ -30,9 +30,9 @@
 
 ## 7. Acceptance and measurements
 
-- [ ] 7.1 Prepare the local runtime: place `ggml-base.en.bin` under `models/`, copy and fill `config.json` with the FFmpeg path and the exact microphone device, and confirm `whisper-cli.exe` accepts the configured model and `-m/-f/-l/-nt/-np` flags; verify the app starts to the idle prompt and completes one recorded utterance.
-- [ ] 7.2 Exercise failure and interruption paths manually: invalid microphone name, missing Whisper path, recording shorter than 0.3 seconds, silent recording, transcription timeout or failure, and Ctrl+C during recording and transcription; verify each shows the expected message, returns to idle or exits cleanly, leaves no temporary WAV files in the temp folder, and leaves no running FFmpeg/Whisper processes.
-- [ ] 7.3 Run the voice acceptance check with ten short spoken commands, record how many are transcribed correctly, and capture stop-to-transcript delay and peak RAM for Node idle, recording (Node + FFmpeg), and transcription (Whisper peak) using Task Manager or PowerShell process measurement; verify the recorded numbers are noted with the results.
+- [x] 7.1 Prepare the local runtime: place `ggml-base.en.bin` under `models/`, copy and fill `config.json` with the FFmpeg path and the exact microphone device, and confirm `whisper-cli.exe` accepts the configured model and `-m/-f/-l/-nt/-np` flags; verify the app starts to the idle prompt and completes one recorded utterance.
+- [x] 7.2 Exercise failure and interruption paths manually: invalid microphone name, missing Whisper path, recording shorter than 0.3 seconds, silent recording, transcription timeout or failure, and Ctrl+C during recording and transcription; verify each shows the expected message, returns to idle or exits cleanly, leaves no temporary WAV files in the temp folder, and leaves no running FFmpeg/Whisper processes.
+- [x] 7.3 Run the voice acceptance check with ten short spoken commands, record how many are transcribed correctly, and capture stop-to-transcript delay and peak RAM for Node idle, recording (Node + FFmpeg), and transcription (Whisper peak) using Task Manager or PowerShell process measurement; verify the recorded numbers are noted with the results.
 
 ## Workflow follow-up
 
