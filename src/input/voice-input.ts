@@ -25,6 +25,7 @@ export interface VoiceInputDependencies {
   fileSize: (path: string) => Promise<number>;
   removeFile: (path: string) => Promise<void>;
   now: () => number;
+  handleUtterance?: (text: string, signal: AbortSignal) => Promise<void>;
 }
 
 const defaultDependencies: VoiceInputDependencies = {
@@ -57,8 +58,9 @@ export interface VoiceInputController {
 export function createVoiceInput(
   config: AppConfig,
   emit: (event: VoiceInputEvent) => void,
-  dependencies: VoiceInputDependencies = defaultDependencies,
+  dependencyOverrides: Partial<VoiceInputDependencies> = {},
 ): VoiceInputController {
+  const dependencies = { ...defaultDependencies, ...dependencyOverrides };
   let state: VoiceState = {
     phase: "idle",
     session: null,
@@ -123,11 +125,16 @@ export function createVoiceInput(
       if (state.closing) return;
 
       const elapsedMs = Math.max(0, dependencies.now() - stoppedAt);
-      emit(
-        text.trim()
-          ? { type: "transcript", text: text.trim(), elapsedMs }
-          : { type: "message", text: "No speech detected." },
-      );
+      const transcript = text.trim();
+      if (transcript) {
+        emit({ type: "transcript", text: transcript, elapsedMs });
+        await dependencies.handleUtterance?.(
+          transcript,
+          abortController.signal,
+        );
+      } else {
+        emit({ type: "message", text: "No speech detected." });
+      }
     } catch (error) {
       if (!state.closing) emit({ type: "error", text: userMessage(error) });
     } finally {

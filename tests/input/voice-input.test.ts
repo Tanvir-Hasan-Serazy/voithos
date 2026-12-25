@@ -16,6 +16,12 @@ const config: AppConfig = {
   whisperCliPath: "whisper-cli",
   whisperModelPath: "model.bin",
   micDevice: "Microphone",
+  provider: "ollama",
+  ollamaBaseUrl: "http://127.0.0.1:11434",
+  ollamaModelTag: "qwen3.5:4b",
+  permittedApps: {},
+  kokoroModelPath: "models/kokoro",
+  kokoroVoice: "bm_george",
 };
 
 function deferred<T>() {
@@ -28,7 +34,10 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-function fixture(size = 10_000) {
+function fixture(
+  size = 10_000,
+  handleUtterance?: VoiceInputDependencies["handleUtterance"],
+) {
   const events: VoiceInputEvent[] = [];
   const session: RecordingSession = {
     wavPath: "temp.wav",
@@ -41,6 +50,7 @@ function fixture(size = 10_000) {
     fileSize: vi.fn(async () => size),
     removeFile: vi.fn(async () => undefined),
     now: vi.fn().mockReturnValueOnce(1_000).mockReturnValueOnce(1_240),
+    ...(handleUtterance ? { handleUtterance } : {}),
   };
   const voice = createVoiceInput(
     config,
@@ -143,6 +153,52 @@ describe("VoiceInput", () => {
     expect(dependencies.startRecording).toHaveBeenCalledOnce();
     pending.resolve("turn left");
     await firstStop;
+  });
+
+  it("keeps the turn sequential until assistant handling finishes", async () => {
+    const handling = deferred<void>();
+    const started = deferred<void>();
+    const handleUtterance = vi.fn(() => {
+      started.resolve();
+      return handling.promise;
+    });
+    const { voice, events, dependencies } = fixture(10_000, handleUtterance);
+
+    await voice.pressEnter();
+    const stopping = voice.pressEnter();
+    await started.promise;
+    await voice.pressEnter();
+
+    expect(dependencies.startRecording).toHaveBeenCalledOnce();
+    expect(events.at(-1)).not.toEqual({ type: "idle" });
+    handling.resolve();
+    await stopping;
+    expect(events.at(-1)).toEqual({ type: "idle" });
+  });
+
+  it("aborts active assistant handling on shutdown and does not return to ready", async () => {
+    const started = deferred<AbortSignal>();
+    const handleUtterance = vi.fn(
+      (_text: string, signal: AbortSignal) =>
+        new Promise<void>((_resolve, reject) => {
+          started.resolve(signal);
+          signal.addEventListener(
+            "abort",
+            () => reject(new Error("assistant cancelled")),
+            { once: true },
+          );
+        }),
+    );
+    const { voice, events } = fixture(10_000, handleUtterance);
+
+    await voice.pressEnter();
+    const stopping = voice.pressEnter();
+    const signal = await started.promise;
+    await voice.shutdown();
+    await stopping;
+
+    expect(signal.aborted).toBe(true);
+    expect(events.some((event) => event.type === "idle")).toBe(false);
   });
 
   it("maps recorder failures to a clear user-facing error", async () => {

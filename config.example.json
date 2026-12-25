@@ -2,5 +2,16 @@
   "ffmpegPath": "ffmpeg",
   "whisperCliPath": "C:\\Program Files\\Shotcut\\whisper-cli.exe",
   "whisperModelPath": "models/ggml-base.en.bin",
-  "micDevice": "Microphone (REPLACE WITH EXACT DEVICE NAME)"
+  "micDevice": "Microphone (REPLACE WITH EXACT DEVICE NAME)",
+  "provider": "ollama",
+  "ollamaBaseUrl": "http://127.0.0.1:11434",
+  "ollamaModelTag": "qwen3.5:4b",
+  "permittedApps": {
+    "notepad": {
+      "executablePath": "notepad.exe",
+      "args": []
+    }
+  },
+  "kokoroModelPath": "models/kokoro",
+  "kokoroVoice": "bm_george"
 }

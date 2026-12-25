@@ -27,6 +27,14 @@ describe("loadConfig", () => {
       whisperCliPath: "C:\\tools\\whisper-cli.exe",
       whisperModelPath: "models/ggml-base.en.bin",
       micDevice: "Microphone (EKSA E900 Pro )",
+      provider: "ollama",
+      ollamaBaseUrl: "http://127.0.0.1:11434",
+      ollamaModelTag: "qwen3.5:4b",
+      permittedApps: {
+        notepad: { executablePath: "notepad.exe", args: ["notes.txt"] },
+      },
+      kokoroModelPath: "models/kokoro",
+      kokoroVoice: "bm_george",
     });
 
     expect(loadConfig(configPath)).toEqual({
@@ -34,6 +42,14 @@ describe("loadConfig", () => {
       whisperCliPath: "C:\\tools\\whisper-cli.exe",
       whisperModelPath: join(directory, "models", "ggml-base.en.bin"),
       micDevice: "Microphone (EKSA E900 Pro )",
+      provider: "ollama",
+      ollamaBaseUrl: "http://127.0.0.1:11434",
+      ollamaModelTag: "qwen3.5:4b",
+      permittedApps: {
+        notepad: { executablePath: "notepad.exe", args: ["notes.txt"] },
+      },
+      kokoroModelPath: join(directory, "models", "kokoro"),
+      kokoroVoice: "bm_george",
     });
   });
 
@@ -64,12 +80,138 @@ describe("loadConfig", () => {
     expect(() => loadConfig(configPath)).toThrow(/micDevice/);
   });
 
+  it("rejects missing provider settings", () => {
+    writeConfig({
+      ffmpegPath: "ffmpeg",
+      whisperCliPath: "whisper-cli.exe",
+      whisperModelPath: "models/model.bin",
+      micDevice: "device",
+      provider: "ollama",
+      ollamaBaseUrl: "http://127.0.0.1:11434",
+    });
+
+    expect(() => loadConfig(configPath)).toThrow(/ollamaModelTag/);
+  });
+
+  it("rejects unsupported or malformed provider settings", () => {
+    const base = {
+      ffmpegPath: "ffmpeg",
+      whisperCliPath: "whisper-cli.exe",
+      whisperModelPath: "models/model.bin",
+      micDevice: "device",
+      provider: "ollama",
+      ollamaBaseUrl: "http://127.0.0.1:11434",
+      ollamaModelTag: "qwen3.5:4b",
+    };
+
+    writeConfig({ ...base, provider: "cloud" });
+    expect(() => loadConfig(configPath)).toThrow(/provider/);
+
+    writeConfig({ ...base, ollamaBaseUrl: "not a URL" });
+    expect(() => loadConfig(configPath)).toThrow(/ollamaBaseUrl/);
+
+    writeConfig({ ...base, ollamaModelTag: " " });
+    expect(() => loadConfig(configPath)).toThrow(/ollamaModelTag/);
+  });
+
+  it("rejects malformed permitted application entries", () => {
+    const base = {
+      ffmpegPath: "ffmpeg",
+      whisperCliPath: "whisper-cli.exe",
+      whisperModelPath: "model.bin",
+      micDevice: "device",
+      provider: "ollama",
+      ollamaBaseUrl: "http://127.0.0.1:11434",
+      ollamaModelTag: "qwen3.5:4b",
+    };
+
+    writeConfig({
+      ...base,
+      permittedApps: {
+        notepad: { executablePath: "notepad.exe", args: "not-an-array" },
+      },
+    });
+    expect(() => loadConfig(configPath)).toThrow(/permittedApps/);
+
+    writeConfig({
+      ...base,
+      permittedApps: {
+        notepad: { executablePath: " ", args: [] },
+      },
+    });
+    expect(() => loadConfig(configPath)).toThrow(/executablePath/);
+  });
+
+  it("resolves app executable paths and preserves fixed arguments", () => {
+    writeConfig({
+      ffmpegPath: "ffmpeg",
+      whisperCliPath: "whisper-cli.exe",
+      whisperModelPath: "model.bin",
+      micDevice: "device",
+      provider: "ollama",
+      ollamaBaseUrl: "http://127.0.0.1:11434",
+      ollamaModelTag: "qwen3.5:4b",
+      permittedApps: {
+        editor: {
+          executablePath: "tools/editor.exe",
+          args: ["--profile", "work profile"],
+        },
+      },
+    });
+
+    expect(loadConfig(configPath).permittedApps).toEqual({
+      editor: {
+        executablePath: join(directory, "tools", "editor.exe"),
+        args: ["--profile", "work profile"],
+      },
+    });
+  });
+
+  it("defaults Kokoro to the local model directory and bm_george voice", () => {
+    writeConfig({
+      ffmpegPath: "ffmpeg",
+      whisperCliPath: "whisper-cli.exe",
+      whisperModelPath: "model.bin",
+      micDevice: "device",
+      provider: "ollama",
+      ollamaBaseUrl: "http://127.0.0.1:11434",
+      ollamaModelTag: "qwen3.5:4b",
+    });
+
+    expect(loadConfig(configPath)).toMatchObject({
+      kokoroModelPath: join(directory, "models", "kokoro"),
+      kokoroVoice: "bm_george",
+      permittedApps: {},
+    });
+  });
+
+  it("rejects blank Kokoro model paths and voice settings", () => {
+    const base = {
+      ffmpegPath: "ffmpeg",
+      whisperCliPath: "whisper-cli.exe",
+      whisperModelPath: "model.bin",
+      micDevice: "device",
+      provider: "ollama",
+      ollamaBaseUrl: "http://127.0.0.1:11434",
+      ollamaModelTag: "qwen3.5:4b",
+    };
+
+    writeConfig({ ...base, kokoroModelPath: " " });
+    expect(() => loadConfig(configPath)).toThrow(/kokoroModelPath/);
+
+    writeConfig({ ...base, kokoroVoice: " " });
+    expect(() => loadConfig(configPath)).toThrow(/kokoroVoice/);
+  });
+
   it("resolves relative path values from the config file directory", () => {
     writeConfig({
       ffmpegPath: "tools/ffmpeg.exe",
       whisperCliPath: "bin/whisper-cli.exe",
       whisperModelPath: "models/ggml-base.en.bin",
       micDevice: "device",
+      provider: "ollama",
+      ollamaBaseUrl: "http://127.0.0.1:11434",
+      ollamaModelTag: "qwen3.5:4b",
     });
 
     expect(loadConfig(configPath)).toMatchObject({
@@ -85,6 +227,9 @@ describe("loadConfig", () => {
       whisperCliPath: "whisper-cli",
       whisperModelPath: "model.bin",
       micDevice: "device",
+      provider: "ollama",
+      ollamaBaseUrl: "http://127.0.0.1:11434",
+      ollamaModelTag: "qwen3.5:4b",
     });
 
     expect(loadConfig(configPath)).toMatchObject({

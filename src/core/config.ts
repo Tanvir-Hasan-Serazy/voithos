@@ -8,6 +8,26 @@ const configSchema = z.object({
   whisperCliPath: z.string().trim().min(1),
   whisperModelPath: z.string().trim().min(1),
   micDevice: z.string().trim().min(1),
+  provider: z.literal("ollama"),
+  ollamaBaseUrl: z
+    .string()
+    .url()
+    .refine(
+      (value) => value.startsWith("http://") || value.startsWith("https://"),
+      { message: "must use HTTP or HTTPS" },
+    ),
+  ollamaModelTag: z.string().trim().min(1),
+  permittedApps: z
+    .record(
+      z.string().trim().min(1),
+      z.object({
+        executablePath: z.string().trim().min(1),
+        args: z.array(z.string()),
+      }),
+    )
+    .default({}),
+  kokoroModelPath: z.string().trim().min(1).default("models/kokoro"),
+  kokoroVoice: z.string().trim().min(1).default("bm_george"),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
@@ -89,6 +109,22 @@ export function loadConfig(configPath = projectConfigPath): AppConfig {
     ),
     whisperModelPath: resolveConfiguredPath(
       result.data.whisperModelPath,
+      configDirectory,
+    ),
+    permittedApps: Object.fromEntries(
+      Object.entries(result.data.permittedApps).map(([alias, app]) => [
+        alias.trim(),
+        {
+          ...app,
+          executablePath: resolveConfiguredPath(
+            app.executablePath,
+            configDirectory,
+          ),
+        },
+      ]),
+    ),
+    kokoroModelPath: resolveConfiguredPath(
+      result.data.kokoroModelPath,
       configDirectory,
     ),
   };
