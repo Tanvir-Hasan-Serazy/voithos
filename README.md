@@ -86,3 +86,16 @@ contain a directory separator, such as the Whisper executable and model paths
 above, are resolved relative to `config.json` when they are not absolute. Keep
 all four properties; each must be a non-empty string. `config.json` is
 git-ignored, so machine-specific settings stay local.
+
+## Run
+
+After configuring `config.json` and placing the model at the configured path,
+start the interactive voice input loop from the project root:
+
+```powershell
+npm run dev
+```
+
+Press Enter to begin recording and press Enter again to stop and transcribe.
+Voithos prints the transcript and stop-to-transcript delay, then returns to the
+idle prompt. Press Ctrl+C to stop the active process and exit.

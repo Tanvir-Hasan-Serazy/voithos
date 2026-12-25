@@ -65,6 +65,19 @@ describe("process helpers", () => {
     ).rejects.toMatchObject({ kind: "timeout", timeoutMs: 50 });
   });
 
+  it("kills and reports a process when its abort signal fires", async () => {
+    const controller = new AbortController();
+    const pending = runProcess(
+      process.execPath,
+      ["-e", "setTimeout(() => {}, 10_000)"],
+      { timeoutMs: 10_000, signal: controller.signal },
+    );
+
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ kind: "aborted" });
+  });
+
   it("provides stdin control for interactive child processes", async () => {
     const processHandle = startInteractiveProcess(process.execPath, [
       "-e",

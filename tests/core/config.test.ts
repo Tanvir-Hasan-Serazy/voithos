@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ConfigError, loadConfig } from "../../src/core/config.js";
+import { isConfigError, loadConfig } from "../../src/core/config.js";
 
 describe("loadConfig", () => {
   let directory: string;
@@ -39,7 +39,12 @@ describe("loadConfig", () => {
 
   it("reports a missing config file", () => {
     expect(() => loadConfig(configPath)).toThrow(/Unable to read config file/);
-    expect(() => loadConfig(configPath)).toThrow(ConfigError);
+    try {
+      loadConfig(configPath);
+      expect.fail("Expected config loading to fail");
+    } catch (error) {
+      expect(isConfigError(error)).toBe(true);
+    }
   });
 
   it("reports malformed JSON", () => {

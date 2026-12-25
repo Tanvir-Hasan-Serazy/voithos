@@ -3,7 +3,7 @@ import type { Writable } from "node:stream";
 
 const DEFAULT_STDERR_LIMIT_BYTES = 8 * 1024;
 
-export type ProcessErrorKind = "spawn" | "exit" | "timeout";
+export type ProcessErrorKind = "spawn" | "exit" | "timeout" | "aborted";
 
 interface ProcessErrorFields {
   executable: string;
@@ -21,6 +21,7 @@ export type ProcessExecutionError = Error &
         signal: NodeJS.Signals | null;
       }
     | { kind: "timeout"; timeoutMs: number }
+    | { kind: "aborted" }
   );
 
 function createProcessError(
@@ -82,6 +83,18 @@ function createTimeoutError(
   );
 }
 
+function createAbortedError(
+  executable: string,
+  args: readonly string[],
+  stderr: string,
+): ProcessExecutionError {
+  return createProcessError(
+    "aborted",
+    `Process "${executable}" was aborted.`,
+    { executable, args, stderr },
+  );
+}
+
 export interface ProcessResult {
   stdout: string;
   stderr: string;
@@ -92,6 +105,7 @@ export interface ProcessResult {
 export interface RunProcessOptions {
   timeoutMs: number;
   stderrLimitBytes?: number;
+  signal?: AbortSignal;
 }
 
 export interface StartInteractiveProcessOptions {
@@ -251,7 +265,16 @@ export function runProcess(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onAbort);
       callback();
+    };
+
+    const onAbort = (): void => {
+      const error = createAbortedError(executable, args, stderr.read());
+      finish(() => {
+        child.kill();
+        reject(error);
+      });
     };
 
     const timer = setTimeout(() => {
@@ -266,6 +289,12 @@ export function runProcess(
         reject(error);
       });
     }, options.timeoutMs);
+
+    if (options.signal?.aborted) {
+      onAbort();
+      return;
+    }
+    options.signal?.addEventListener("abort", onAbort, { once: true });
 
     completion.then(
       (result) => finish(() => resolve({ ...result, stdout })),

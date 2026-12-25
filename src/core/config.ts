@@ -12,11 +12,19 @@ const configSchema = z.object({
 
 export type AppConfig = z.infer<typeof configSchema>;
 
-export class ConfigError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = "ConfigError";
-  }
+export type ConfigError = Error & { name: "ConfigError" };
+
+export function createConfigError(
+  message: string,
+  options?: ErrorOptions,
+): ConfigError {
+  return Object.assign(new Error(message, options), {
+    name: "ConfigError" as const,
+  });
+}
+
+export function isConfigError(error: unknown): error is ConfigError {
+  return error instanceof Error && error.name === "ConfigError";
 }
 
 const projectConfigPath = fileURLToPath(
@@ -45,7 +53,7 @@ export function loadConfig(configPath = projectConfigPath): AppConfig {
   } catch (error) {
     const detail =
       error instanceof Error ? error.message : "unknown filesystem error";
-    throw new ConfigError(
+    throw createConfigError(
       `Unable to read config file "${absoluteConfigPath}": ${detail}`,
       { cause: error },
     );
@@ -55,7 +63,7 @@ export function loadConfig(configPath = projectConfigPath): AppConfig {
   try {
     parsedJson = JSON.parse(contents);
   } catch (error) {
-    throw new ConfigError(
+    throw createConfigError(
       `Config file "${absoluteConfigPath}" contains malformed JSON.`,
       { cause: error },
     );
@@ -66,7 +74,7 @@ export function loadConfig(configPath = projectConfigPath): AppConfig {
     const details = result.error.issues
       .map((issue) => `${issue.path.join(".") || "config"}: ${issue.message}`)
       .join("; ");
-    throw new ConfigError(
+    throw createConfigError(
       `Config file "${absoluteConfigPath}" is invalid: ${details}`,
     );
   }
