@@ -1,0 +1,6 @@
+{
+  "ffmpegPath": "ffmpeg",
+  "whisperCliPath": "C:\\Program Files\\Shotcut\\whisper-cli.exe",
+  "whisperModelPath": "models/ggml-base.en.bin",
+  "micDevice": "Microphone (REPLACE WITH EXACT DEVICE NAME)"
+}

@@ -7,12 +7,12 @@
 
 ## 2. Configuration
 
-- [ ] 2.1 Add `config.example.json` and implement the Zod-validated config loader in `src/core/config.ts` with fields `ffmpegPath`, `whisperCliPath`, `whisperModelPath`, `micDevice`, config-relative path resolution, and PATH lookup for bare command names; verify unit tests in `tests/core/config.test.ts` cover valid load, missing file, malformed JSON, schema failure, relative path resolution, and bare command handling.
-- [ ] 2.2 Document setup and configuration in `README.md`: installing/confirming FFmpeg, locating `whisper-cli.exe`, downloading `ggml-base.en.bin` into `models/`, copying `config.example.json` to `config.json`, and discovering the exact microphone name via `ffmpeg -hide_banner -list_devices true -f dshow -i dummy` (noting trailing spaces must be copied); verify the documented commands and paths match the example config.
+- [x] 2.1 Add `config.example.json` and implement the Zod-validated config loader in `src/core/config.ts` with fields `ffmpegPath`, `whisperCliPath`, `whisperModelPath`, `micDevice`, config-relative path resolution, and PATH lookup for bare command names; verify unit tests in `tests/core/config.test.ts` cover valid load, missing file, malformed JSON, schema failure, relative path resolution, and bare command handling.
+- [x] 2.2 Document setup and configuration in `README.md`: installing/confirming FFmpeg, locating `whisper-cli.exe`, downloading `ggml-base.en.bin` into `models/`, copying `config.example.json` to `config.json`, and discovering the exact microphone name via `ffmpeg -hide_banner -list_devices true -f dshow -i dummy` (noting trailing spaces must be copied); verify the documented commands and paths match the example config.
 
 ## 3. Process execution
 
-- [ ] 3.1 Implement `src/platform/process.ts` using argv-only `spawn` with no shell, bounded stderr tail, typed spawn/exit/timeout errors, single-settlement on `error`/`close`, and an interactive start helper for stdin control; verify unit tests in `tests/platform/process.test.ts` (spawning `process.execPath` for success, non-zero exit, preserved argv with spaces, missing executable, and timeout) pass.
+- [x] 3.1 Implement `src/platform/process.ts` using argv-only `spawn` with no shell, bounded stderr tail, typed spawn/exit/timeout errors, single-settlement on `error`/`close`, and an interactive start helper for stdin control; verify unit tests in `tests/platform/process.test.ts` (spawning `process.execPath` for success, non-zero exit, preserved argv with spaces, missing executable, and timeout) pass.
 
 ## 4. Recording
 
