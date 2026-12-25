@@ -1,7 +1,12 @@
 import { createInterface } from "node:readline";
-import { loadConfig, type AppConfig } from "./core/config.js";
+import { loadConfig, loadLocalEnv, type AppConfig } from "./core/config.js";
 import { createAppLauncher } from "./assistant/app-launch.js";
-import { createOllamaProvider } from "./assistant/provider.js";
+import {
+  createGeminiProvider,
+  createOpenAICompatibleProvider,
+  createOllamaProvider,
+} from "./assistant/provider.js";
+import { createWebSearchProvider } from "./assistant/web-search.js";
 import { createAssistantTurn } from "./assistant/turn.js";
 import { createVoiceInput } from "./input/voice-input.js";
 import { createGreeting } from "./output/greeting.js";
@@ -13,6 +18,14 @@ import {
 } from "./output/console.js";
 
 async function main(): Promise<void> {
+  try {
+    loadLocalEnv();
+  } catch (error) {
+    printStartupError(error);
+    process.exitCode = 1;
+    return;
+  }
+
   let config: AppConfig;
   try {
     config = loadConfig();
@@ -32,10 +45,30 @@ async function main(): Promise<void> {
     voice: config.kokoroVoice,
   });
   const assistantTurn = createAssistantTurn({
-    provider: createOllamaProvider({
-      baseUrl: config.ollamaBaseUrl,
-      modelTag: config.ollamaModelTag,
-    }),
+    provider: createWebSearchProvider((() => {
+      switch (config.provider) {
+        case "gemini":
+          return createGeminiProvider();
+        case "openai":
+          return createOpenAICompatibleProvider({
+            providerName: "OpenAI",
+            apiKeyEnv: "OPENAI_API_KEY",
+            model: config.openaiModel ?? "gpt-4.1-mini",
+          });
+        case "openai-compatible":
+          return createOpenAICompatibleProvider({
+            providerName: "OpenAI-compatible provider",
+            apiKeyEnv: config.compatibleApiKeyEnv ?? "COMPATIBLE_API_KEY",
+            model: config.compatibleModel ?? "your-model-name",
+            baseUrl: config.compatibleBaseUrl ?? "https://api.example.com/v1",
+          });
+        case "ollama":
+          return createOllamaProvider({
+            baseUrl: config.ollamaBaseUrl,
+            modelTag: config.ollamaModelTag,
+          });
+      }
+    })()),
     launchApp: createAppLauncher(config.permittedApps),
     speech,
     emit: printVoiceEvent,

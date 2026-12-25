@@ -21,6 +21,21 @@ const message = (
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+export function toSpeechText(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, (block) => block.replace(/```[^\n]*\n?|```/g, ""))
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/^\s*[-*+]\s+/gm, "")
+    .replace(/^\s*\d+[.)]\s+/gm, "")
+    .replace(/(\*\*|__)(.*?)\1/g, "$2")
+    .replace(/([*_~])/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function createAssistantTurn(
   options: AssistantTurnOptions,
 ): (utterance: string, signal: AbortSignal) => Promise<void> {
@@ -89,7 +104,7 @@ export function createAssistantTurn(
 
     message(options.emit, `Answer: ${visibleAnswer}`);
     try {
-      await options.speech.speak(visibleAnswer, signal);
+      await options.speech.speak(toSpeechText(visibleAnswer), signal);
     } catch (error) {
       if (!signal.aborted) {
         options.emit({

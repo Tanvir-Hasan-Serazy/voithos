@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AppLaunchResult } from "../../src/assistant/app-launch.js";
 import {
   createAssistantTurn,
+  toSpeechText,
   type AssistantTurnEvent,
 } from "../../src/assistant/turn.js";
 
@@ -39,6 +40,24 @@ describe("createAssistantTurn", () => {
     });
     expect(speech.speak).toHaveBeenCalledWith(
       "Hello there.",
+      expect.any(AbortSignal),
+    );
+  });
+
+  it("strips Markdown formatting from speech but keeps the visible answer", async () => {
+    const { turn, events, speech, provider } = fixture();
+    provider.answer.mockResolvedValueOnce(
+      "**Current Conditions:**\n* Mild today\n* Feels warmer in the sun",
+    );
+
+    await turn("Weather today?", new AbortController().signal);
+
+    expect(events).toContainEqual({
+      type: "message",
+      text: "Answer: **Current Conditions:**\n* Mild today\n* Feels warmer in the sun",
+    });
+    expect(speech.speak).toHaveBeenCalledWith(
+      "Current Conditions: Mild today Feels warmer in the sun",
       expect.any(AbortSignal),
     );
   });

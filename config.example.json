@@ -6,9 +6,21 @@
   "provider": "ollama",
   "ollamaBaseUrl": "http://127.0.0.1:11434",
   "ollamaModelTag": "qwen3.5:4b",
+  "openaiModel": "gpt-4.1-mini",
+  "compatibleBaseUrl": "https://api.example.com/v1",
+  "compatibleModel": "your-model-name",
+  "compatibleApiKeyEnv": "COMPATIBLE_API_KEY",
   "permittedApps": {
-    "notepad": {
-      "executablePath": "notepad.exe",
+    "google chrome": {
+      "executablePath": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      "args": []
+    },
+    "brave": {
+      "executablePath": "C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+      "args": []
+    },
+    "firefox": {
+      "executablePath": "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
       "args": []
     }
   },

@@ -44,6 +44,34 @@ const loadLocalKokoro = async (modelPath: string): Promise<KokoroEngine> => {
 
 const cancellationError = (): Error => new Error("Speech output cancelled.");
 
+export function splitSpeechChunks(text: string, maxLength = 280): string[] {
+  const remaining = text.trim();
+  if (!remaining) return [];
+  const chunks: string[] = [];
+  let rest = remaining;
+
+  while (rest.length > maxLength) {
+    let splitAt = -1;
+    const window = rest.slice(0, maxLength + 1);
+    const sentenceEnd = Math.max(
+      window.lastIndexOf(". "),
+      window.lastIndexOf("? "),
+      window.lastIndexOf("! "),
+      window.lastIndexOf("; "),
+    );
+    if (sentenceEnd > maxLength * 0.45) {
+      splitAt = sentenceEnd + 1;
+    } else {
+      splitAt = window.lastIndexOf(" ");
+    }
+    if (splitAt <= 0) splitAt = maxLength;
+    chunks.push(rest.slice(0, splitAt).trim());
+    rest = rest.slice(splitAt).trim();
+  }
+  if (rest) chunks.push(rest);
+  return chunks;
+}
+
 const raceWithAbort = <T>(
   work: Promise<T>,
   signal?: AbortSignal,
@@ -142,29 +170,32 @@ export function createKokoroSpeechOutput(
         );
       }
 
-      let audio: { toWav(): ArrayBuffer };
-      try {
-        audio = await generateWithAbort(
-          engine,
-          text,
-          options.voice as KokoroVoice,
-          signal,
-        );
-      } catch (error) {
+      for (const chunk of splitSpeechChunks(text)) {
         if (signal?.aborted) throw cancellationError();
-        throw new Error(
-          `Kokoro failed to synthesize speech with voice "${options.voice}".`,
-          { cause: error },
-        );
-      }
+        let audio: { toWav(): ArrayBuffer };
+        try {
+          audio = await generateWithAbort(
+            engine,
+            chunk,
+            options.voice as KokoroVoice,
+            signal,
+          );
+        } catch (error) {
+          if (signal?.aborted) throw cancellationError();
+          throw new Error(
+            `Kokoro failed to synthesize speech with voice "${options.voice}".`,
+            { cause: error },
+          );
+        }
 
-      try {
-        await playWav(audio.toWav(), signal);
-      } catch (error) {
-        if (signal?.aborted) throw cancellationError();
-        throw new Error("Kokoro synthesized speech, but Windows playback failed.", {
-          cause: error,
-        });
+        try {
+          await playWav(audio.toWav(), signal);
+        } catch (error) {
+          if (signal?.aborted) throw cancellationError();
+          throw new Error("Kokoro synthesized speech, but Windows playback failed.", {
+            cause: error,
+          });
+        }
       }
     },
   };

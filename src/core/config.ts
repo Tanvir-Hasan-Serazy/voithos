@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -8,7 +8,7 @@ const configSchema = z.object({
   whisperCliPath: z.string().trim().min(1),
   whisperModelPath: z.string().trim().min(1),
   micDevice: z.string().trim().min(1),
-  provider: z.literal("ollama"),
+  provider: z.enum(["ollama", "gemini", "openai", "openai-compatible"]),
   ollamaBaseUrl: z
     .string()
     .url()
@@ -17,6 +17,10 @@ const configSchema = z.object({
       { message: "must use HTTP or HTTPS" },
     ),
   ollamaModelTag: z.string().trim().min(1),
+  openaiModel: z.string().trim().min(1).optional(),
+  compatibleBaseUrl: z.string().url().optional(),
+  compatibleModel: z.string().trim().min(1).optional(),
+  compatibleApiKeyEnv: z.string().trim().min(1).optional(),
   permittedApps: z
     .record(
       z.string().trim().min(1),
@@ -27,7 +31,7 @@ const configSchema = z.object({
     )
     .default({}),
   kokoroModelPath: z.string().trim().min(1).default("models/kokoro"),
-  kokoroVoice: z.string().trim().min(1).default("bm_george"),
+  kokoroVoice: z.string().trim().min(1).default("bm_lewis"),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
@@ -50,6 +54,29 @@ export function isConfigError(error: unknown): error is ConfigError {
 const projectConfigPath = fileURLToPath(
   new URL("../../config.json", import.meta.url),
 );
+const projectEnvPath = fileURLToPath(new URL("../../.env", import.meta.url));
+
+export function loadLocalEnv(envPath = projectEnvPath): void {
+  if (!existsSync(envPath)) return;
+  const contents = readFileSync(envPath, "utf8");
+  for (const rawLine of contents.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const match = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+    if (!match) continue;
+    const key = match[1]!;
+    let value = match[2]!.trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    } else {
+      value = value.replace(/\s+#.*$/, "").trim();
+    }
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
 
 function resolveConfiguredPath(value: string, configDirectory: string): string {
   if (isAbsolute(value)) {

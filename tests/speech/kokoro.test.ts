@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createKokoroSpeechOutput,
+  splitSpeechChunks,
   type KokoroEngine,
 } from "../../src/speech/kokoro.js";
 
@@ -16,6 +17,37 @@ function createEngine(
 }
 
 describe("createKokoroSpeechOutput", () => {
+  it("splits long text at natural sentence boundaries", () => {
+    const chunks = splitSpeechChunks(
+      `${"A long sentence with many words. ".repeat(10)}The final line.`,
+      80,
+    );
+
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.join(" ")).toBe(
+      `${"A long sentence with many words. ".repeat(10)}The final line.`,
+    );
+    expect(chunks.every((chunk) => chunk.length <= 80)).toBe(true);
+  });
+
+  it("synthesizes and plays long responses in separate chunks", async () => {
+    const generate = vi.fn(async () => ({ toWav: () => audioBytes }));
+    const engine = createEngine(generate);
+    const playWav = vi.fn(async () => undefined);
+    const speech = createKokoroSpeechOutput({
+      modelPath: "models/kokoro",
+      voice: "bm_george",
+      loadEngine: vi.fn(async () => engine),
+      playWav,
+    });
+    const text = "A short sentence. ".repeat(30);
+
+    await speech.speak(text);
+
+    expect(generate.mock.calls.length).toBeGreaterThan(1);
+    expect(playWav).toHaveBeenCalledTimes(generate.mock.calls.length);
+  });
+
   it("synthesizes with the selected voice and plays the generated WAV", async () => {
     const engine = createEngine();
     const loadEngine = vi.fn(async () => engine);
